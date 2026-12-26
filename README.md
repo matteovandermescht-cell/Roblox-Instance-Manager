@@ -2,19 +2,18 @@
 
 Native Android dashboard prototype built with Kotlin and Jetpack Compose, plus a static web dashboard.
 
-## Free-first architecture
-- **GitHub Actions:** build and test the Android APK.
-- **GitHub Pages:** host the static RIM dashboard at no hosting cost for a public repository.
-- **Android app:** local dashboard and app-launch prototype.
-- **Cloud runtime:** not connected yet. No free provider is assumed to offer persistent Android/Roblox instances.
+## Current Android features
+- Ten configurable app slots.
+- Slot assignments are saved locally on the phone.
+- Two- or three-column launch layout presets.
+- Each slot can request Android launch bounds for the assigned app using the public ActivityOptions.setLaunchBounds API.
+- If Android rejects or ignores the requested bounds, RIM falls back to a normal app launch.
 
-## Dashboard
-The static dashboard is in `docs/index.html`. The Pages workflow deploys it automatically after pushes to `main` that change `docs/**`. In repository Settings → Pages, set the build/deployment source to **GitHub Actions** once.
-
-## Important limits
-GitHub Pages hosts static files; it does not run Android containers. GitHub Actions runners are temporary CI machines, not persistent Android devices. The free-first project does not start paid resources, ask for billing details, or claim cloud instances are online.
-
-Android apps are sandboxed. A normal APK cannot freely clone Roblox private app data, create independent Roblox installations, or guarantee multiple Roblox clients in the background. This project will not bypass Roblox safeguards, Android isolation, or account/security controls. Actual multi-client support must be validated against supported Android and Roblox behavior.
+## Important Android limitations
+- RIM can request a launch rectangle; it cannot force Samsung/Android to enable freeform windows globally or override an app that does not support resizing.
+- The target app's launch mode and task behavior decide whether a launch creates a new task or reuses an existing one. Repeated launch requests do not guarantee independent app processes or separate sessions.
+- Ten slots are management slots, not a promise of ten simultaneous Roblox clients.
+- Independent copies require Android-supported separate profiles/installation identities. RIM does not bypass Android app sandboxing, app signatures, or Roblox safeguards.
 
 ## Build
-Open this project in Android Studio and run the `app` configuration. GitHub Actions builds a debug APK on pushes to `main`. The current Android app is a local dashboard prototype; it does not create cloud Android devices.
+GitHub Actions builds a debug APK on pushes to `main`. Download it from the successful workflow run's Artifacts section. The current Android app is a local dashboard; it does not create cloud Android devices.
