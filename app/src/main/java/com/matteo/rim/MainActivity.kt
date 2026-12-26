@@ -26,6 +26,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -120,6 +121,7 @@ fun RimDashboard(
     }
     var selectedId by remember { mutableStateOf(1) }
     var showPicker by remember { mutableStateOf(false) }
+    var appSearch by remember { mutableStateOf("") }
     var columns by remember { mutableStateOf(2) }
     val selectedApp = assignments[selectedId]
 
@@ -205,21 +207,35 @@ fun RimDashboard(
             onDismissRequest = { showPicker = false },
             title = { Text("Choose installed app") },
             text = {
-                if (installedApps.isEmpty()) {
-                    Text("No launchable apps found.")
-                } else {
-                    LazyColumn {
-                        items(installedApps.size) { index ->
-                            val app = installedApps[index]
+                Column {
+                    OutlinedTextField(
+                        value = appSearch,
+                        onValueChange = { appSearch = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("Search apps") },
+                        singleLine = true
+                    )
+                    val filteredApps = installedApps.filter {
+                        it.label.contains(appSearch, ignoreCase = true) ||
+                            it.packageName.contains(appSearch, ignoreCase = true)
+                    }
+                    if (filteredApps.isEmpty()) {
+                        Text(if (installedApps.isEmpty()) "No launchable apps found." else "No matching apps.")
+                    } else {
+                        LazyColumn {
+                            items(filteredApps.size) { index ->
+                                val app = filteredApps[index]
                             Text(
                                 text = app.label,
                                 modifier = Modifier.fillMaxWidth().clickable {
                                     assignments[selectedId] = app
                                     onAssign(selectedId, app)
                                     showPicker = false
+                                    appSearch = ""
                                 }.padding(vertical = 12.dp)
                             )
                         }
+                    }
                     }
                 }
             },
