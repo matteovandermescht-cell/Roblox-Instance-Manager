@@ -1,5 +1,7 @@
 package com.matteo.rim
 
+import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -12,56 +14,78 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
-data class InstanceEntry(val id: Int, val name: String)
+data class InstalledApp(val label: String, val packageName: String)
+data class InstanceEntry(val id: Int)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { RimDashboard() }
+
+        val launcherIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        val installedApps = packageManager.queryIntentActivities(launcherIntent, PackageManager.MATCH_ALL)
+            .map {
+                InstalledApp(
+                    label = it.loadLabel(packageManager).toString(),
+                    packageName = it.activityInfo.packageName
+                )
+            }
+            .distinctBy { it.packageName }
+            .sortedBy { it.label.lowercase() }
+
+        setContent {
+            RimDashboard(
+                installedApps = installedApps,
+                onLaunch = { packageName ->
+                    val launchIntent = packageManager.getLaunchIntentForPackage(packageName)
+                    if (launchIntent != null) startActivity(launchIntent)
+                }
+            )
+        }
     }
 }
 
 @Composable
-fun RimDashboard() {
-    val instances = remember { (1..10).map { InstanceEntry(it, "Instance %02d".format(it)) } }
-    var selectedId by remember { mutableIntStateOf(1) }
-    val selected = instances.first { it.id == selectedId }
+fun RimDashboard(
+    installedApps: List<InstalledApp>,
+    onLaunch: (String) -> Unit
+) {
+    val instances = remember { (1..10).map { InstanceEntry(it) } }
+    val assignments = remember { mutableStateMapOf<Int, InstalledApp>() }
+    var selectedId by remember { mutableStateOf(1) }
+    var showPicker by remember { mutableStateOf(false) }
+    val selectedApp = assignments[selectedId]
+    val activeCount = assignments.size
 
     MaterialTheme {
-        Surface(
-            modifier = Modifier.fillMaxSize(),
-            color = MaterialTheme.colorScheme.background
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(16.dp)
-            ) {
+        Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+            Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
                 Text("RIM", style = MaterialTheme.typography.headlineLarge)
                 Text("Roblox Instance Manager", style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(16.dp))
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    MetricCard("Active", "0", Modifier.weight(1f))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                    MetricCard("Assigned", activeCount.toString(), Modifier.weight(1f))
                     MetricCard("Slots", "10", Modifier.weight(1f))
                 }
 
@@ -76,67 +100,81 @@ fun RimDashboard() {
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     items(instances) { instance ->
-                        val isSelected = instance.id == selectedId
+                        val app = assignments[instance.id]
+                        val selected = instance.id == selectedId
                         Card(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { selectedId = instance.id },
+                            modifier = Modifier.fillMaxWidth().clickable { selectedId = instance.id },
                             colors = CardDefaults.cardColors(
-                                containerColor = if (isSelected) {
-                                    MaterialTheme.colorScheme.primaryContainer
-                                } else {
-                                    MaterialTheme.colorScheme.surfaceVariant
-                                }
+                                containerColor = if (selected) MaterialTheme.colorScheme.primaryContainer
+                                else MaterialTheme.colorScheme.surfaceVariant
                             )
                         ) {
                             Column(Modifier.padding(14.dp)) {
-                                Text(instance.name, style = MaterialTheme.typography.titleMedium)
+                                Text("Instance %02d".format(instance.id), style = MaterialTheme.typography.titleMedium)
                                 Spacer(Modifier.height(6.dp))
                                 Text(
-                                    "Not connected",
+                                    app?.label ?: "No app assigned",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                 Spacer(Modifier.height(8.dp))
-                                Text(
-                                    if (isSelected) "Selected" else "Tap to select",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
+                                Text(if (selected) "Selected" else "Tap to select", color = MaterialTheme.colorScheme.primary)
                             }
                         }
                     }
                 }
 
                 Spacer(Modifier.height(12.dp))
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surface
-                    )
-                ) {
+                Card(modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(14.dp)) {
-                        Text("Selected: ${selected.name}", style = MaterialTheme.typography.titleMedium)
-                        Text(
-                            "Live preview and input control are not connected yet.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        Text("Selected: Instance %02d".format(selectedId), style = MaterialTheme.typography.titleMedium)
+                        Text(selectedApp?.label ?: "No app assigned to this slot", style = MaterialTheme.typography.bodySmall)
+                        Spacer(Modifier.height(10.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(onClick = { showPicker = true }) { Text("Choose app") }
+                            Button(
+                                onClick = { selectedApp?.let { onLaunch(it.packageName) } },
+                                enabled = selectedApp != null
+                            ) { Text("Launch") }
+                        }
                     }
                 }
             }
         }
     }
+
+    if (showPicker) {
+        AlertDialog(
+            onDismissRequest = { showPicker = false },
+            title = { Text("Choose installed app") },
+            text = {
+                if (installedApps.isEmpty()) {
+                    Text("No launchable apps found.")
+                } else {
+                    LazyColumn {
+                        items(installedApps.size) { index ->
+                            val app = installedApps[index]
+                            Text(
+                                text = app.label,
+                                modifier = Modifier.fillMaxWidth().clickable {
+                                    assignments[selectedId] = app
+                                    showPicker = false
+                                }.padding(vertical = 12.dp)
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showPicker = false }) { Text("Close") }
+            }
+        )
+    }
 }
 
 @Composable
 private fun MetricCard(label: String, value: String, modifier: Modifier = Modifier) {
-    Card(
-        modifier = modifier,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant
-        )
-    ) {
+    Card(modifier = modifier, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
         Column(Modifier.padding(14.dp)) {
             Text(value, style = MaterialTheme.typography.headlineMedium)
             Text(label, style = MaterialTheme.typography.labelMedium)
