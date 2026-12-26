@@ -1,7 +1,10 @@
 package com.matteo.rim
 
+import android.app.ActivityOptions
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Rect
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -34,6 +37,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import kotlin.math.ceil
 
 data class InstalledApp(val label: String, val packageName: String)
 data class InstanceEntry(val id: Int)
@@ -53,12 +57,50 @@ class MainActivity : ComponentActivity() {
             .distinctBy { it.packageName }
             .sortedBy { it.label.lowercase() }
 
+        val preferences = getSharedPreferences("rim_slots", MODE_PRIVATE)
+        val initialAssignments = (1..10).mapNotNull { slot ->
+            val packageName = preferences.getString("slot_$slot", null)
+            val app = installedApps.firstOrNull { it.packageName == packageName }
+            if (app == null) null else slot to app
+        }.toMap()
+
         setContent {
             RimDashboard(
                 installedApps = installedApps,
-                onLaunch = { packageName ->
+                initialAssignments = initialAssignments,
+                onAssign = { slot, app ->
+                    preferences.edit().putString("slot_$slot", app.packageName).apply()
+                },
+                onLaunch = { packageName, slot, columns ->
                     val launchIntent = packageManager.getLaunchIntentForPackage(packageName)
-                    if (launchIntent != null) startActivity(launchIntent)
+                    if (launchIntent != null) {
+                        try {
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                                val metrics = resources.displayMetrics
+                                val rows = ceil(10f / columns).toInt()
+                                val cellWidth = metrics.widthPixels / columns
+                                val usableHeight = metrics.heightPixels - (48 * metrics.density).toInt()
+                                val cellHeight = usableHeight / rows
+                                val column = (slot - 1) % columns
+                                val row = (slot - 1) / columns
+                                val margin = (8 * metrics.density).toInt()
+                                val bounds = Rect(
+                                    column * cellWidth + margin,
+                                    row * cellHeight + margin,
+                                    (column + 1) * cellWidth - margin,
+                                    (row + 1) * cellHeight - margin
+                                )
+                                val options = ActivityOptions.makeBasic()
+                                    .setLaunchBounds(bounds)
+                                startActivity(launchIntent, options.toBundle())
+                            } else {
+                                startActivity(launchIntent)
+                            }
+                        } catch (_: Exception) {
+                            // Fall back to the app's normal launch behavior if window bounds are rejected.
+                            startActivity(launchIntent)
+                        }
+                    }
                 }
             )
         }
@@ -68,29 +110,44 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun RimDashboard(
     installedApps: List<InstalledApp>,
-    onLaunch: (String) -> Unit
+    initialAssignments: Map<Int, InstalledApp>,
+    onAssign: (Int, InstalledApp) -> Unit,
+    onLaunch: (String, Int, Int) -> Unit
 ) {
     val instances = remember { (1..10).map { InstanceEntry(it) } }
-    val assignments = remember { mutableStateMapOf<Int, InstalledApp>() }
+    val assignments = remember {
+        mutableStateMapOf<Int, InstalledApp>().apply { putAll(initialAssignments) }
+    }
     var selectedId by remember { mutableStateOf(1) }
     var showPicker by remember { mutableStateOf(false) }
+    var columns by remember { mutableStateOf(2) }
     val selectedApp = assignments[selectedId]
-    val activeCount = assignments.size
 
     MaterialTheme {
         Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
                 Text("RIM", style = MaterialTheme.typography.headlineLarge)
-                Text("Roblox Instance Manager", style = MaterialTheme.typography.titleMedium)
-                Spacer(Modifier.height(16.dp))
+                Text("Window & Slot Manager", style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.height(12.dp))
 
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                    MetricCard("Assigned", activeCount.toString(), Modifier.weight(1f))
+                    MetricCard("Assigned", assignments.size.toString(), Modifier.weight(1f))
                     MetricCard("Slots", "10", Modifier.weight(1f))
                 }
 
-                Spacer(Modifier.height(20.dp))
-                Text("Instances", style = MaterialTheme.typography.titleLarge)
+                Spacer(Modifier.height(16.dp))
+                Text("Window layout", style = MaterialTheme.typography.titleMedium)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = { columns = 2 }) { Text(if (columns == 2) "✓ 2 columns" else "2 columns") }
+                    Button(onClick = { columns = 3 }) { Text(if (columns == 3) "✓ 3 columns" else "3 columns") }
+                }
+                Text(
+                    "RIM requests these screen positions when an app opens. Android or the app may ignore them.",
+                    style = MaterialTheme.typography.bodySmall
+                )
+
+                Spacer(Modifier.height(12.dp))
+                Text("Slots", style = MaterialTheme.typography.titleLarge)
                 Spacer(Modifier.height(8.dp))
 
                 LazyVerticalGrid(
@@ -110,7 +167,7 @@ fun RimDashboard(
                             )
                         ) {
                             Column(Modifier.padding(14.dp)) {
-                                Text("Instance %02d".format(instance.id), style = MaterialTheme.typography.titleMedium)
+                                Text("Slot %02d".format(instance.id), style = MaterialTheme.typography.titleMedium)
                                 Spacer(Modifier.height(6.dp))
                                 Text(
                                     app?.label ?: "No app assigned",
@@ -127,15 +184,15 @@ fun RimDashboard(
                 Spacer(Modifier.height(12.dp))
                 Card(modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(14.dp)) {
-                        Text("Selected: Instance %02d".format(selectedId), style = MaterialTheme.typography.titleMedium)
-                        Text(selectedApp?.label ?: "No app assigned to this slot", style = MaterialTheme.typography.bodySmall)
+                        Text("Selected: Slot %02d".format(selectedId), style = MaterialTheme.typography.titleMedium)
+                        Text(selectedApp?.label ?: "No app assigned", style = MaterialTheme.typography.bodySmall)
                         Spacer(Modifier.height(10.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Button(onClick = { showPicker = true }) { Text("Choose app") }
                             Button(
-                                onClick = { selectedApp?.let { onLaunch(it.packageName) } },
+                                onClick = { selectedApp?.let { onLaunch(it.packageName, selectedId, columns) } },
                                 enabled = selectedApp != null
-                            ) { Text("Launch") }
+                            ) { Text("Launch window") }
                         }
                     }
                 }
@@ -158,6 +215,7 @@ fun RimDashboard(
                                 text = app.label,
                                 modifier = Modifier.fillMaxWidth().clickable {
                                     assignments[selectedId] = app
+                                    onAssign(selectedId, app)
                                     showPicker = false
                                 }.padding(vertical = 12.dp)
                             )
