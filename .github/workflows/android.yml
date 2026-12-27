@@ -78,7 +78,7 @@ jobs:
           import re
           props = Path("gradle/wrapper/gradle-wrapper.properties")
           text = props.read_text()
-          match = re.search(r"distributionUrl=.*gradle-([0-9.]+)-all\\.zip", text)
+          match = re.search(r"distributionUrl=.*gradle-([0-9.]+)-all\.zip", text)
           if not match:
               raise SystemExit("Could not identify pinned Gradle distribution")
           version = match.group(1)
