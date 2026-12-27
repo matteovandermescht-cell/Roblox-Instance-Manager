@@ -13,9 +13,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.offset
+import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import kotlin.math.roundToInt
@@ -314,7 +315,12 @@ private fun VirtualWorkspace() {
                 .clip(MaterialTheme.shapes.large)
                 .background(MaterialTheme.colorScheme.surfaceVariant)
         ) {
+            val density = LocalDensity.current
+            val workspaceWidthPx = with(density) { maxWidth.roundToPx() }
+            val workspaceHeightPx = with(density) { maxHeight.roundToPx() }
             windows.forEach { window ->
+                val windowWidthPx = with(density) { window.width.dp.roundToPx() }
+                val windowHeightPx = with(density) { window.height.dp.roundToPx() }
                 Column(
                     modifier = Modifier
                         .offset { androidx.compose.ui.unit.IntOffset(window.x.roundToInt(), window.y.roundToInt()) }
@@ -329,8 +335,8 @@ private fun VirtualWorkspace() {
                             .pointerInput(window.id) {
                                 detectDragGestures { change, drag ->
                                     change.consume()
-                                    window.x = (window.x + drag.x).coerceIn(0f, (constraints.maxWidth - window.width.dp.toPx()).coerceAtLeast(0f))
-                                    window.y = (window.y + drag.y).coerceIn(0f, (constraints.maxHeight - window.height.dp.toPx()).coerceAtLeast(0f))
+                                    window.x = (window.x + drag.x).coerceIn(0f, (workspaceWidthPx - windowWidthPx).coerceAtLeast(0).toFloat())
+                                    window.y = (window.y + drag.y).coerceIn(0f, (workspaceHeightPx - windowHeightPx).coerceAtLeast(0).toFloat())
                                 }
                             }
                             .padding(horizontal = 8.dp, vertical = 7.dp),
