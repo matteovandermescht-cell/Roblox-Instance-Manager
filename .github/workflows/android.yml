@@ -50,6 +50,12 @@ jobs:
           if old not in text:
               raise SystemExit("Expected upstream applicationId was not found")
           gradle.write_text(text.replace(old, 'applicationId = "com.matteo.rim"', 1))
+          user_manager = Path("virtual-core/src/main/java/com/lody/virtual/os/VUserManager.java")
+          text = user_manager.read_text()
+          old = "return Integer.MAX_VALUE;"
+          if old not in text:
+              raise SystemExit("Expected virtual user limit was not found")
+          user_manager.write_text(text.replace(old, "return 10;", 1))
           strings = Path("app/src/main/res/values/strings.xml")
           text = strings.read_text()
           old = '<string name="app_name">VirtuAndroid</string>'
