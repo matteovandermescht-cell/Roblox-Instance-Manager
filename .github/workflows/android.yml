@@ -86,6 +86,54 @@ jobs:
           strings.write_text(text.replace(old, '<string name="app_name">RIM</string>', 1))
           PY
 
+      - name: Minimize Android permissions
+        working-directory: runtime
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          allowed = {"android.permission.INTERNET", "android.permission.ACCESS_NETWORK_STATE"}
+          core_manifest = Path("virtual-core/src/main/AndroidManifest.xml")
+          source = core_manifest.read_text()
+          removed = []
+          pattern = re.compile(r"\\s*<uses-permission(?:-sdk-23)?\\b[^>]*/>", re.S)
+          def filter_permission(match):
+              tag = match.group(0)
+              name = re.search(r'android:name="([^"]+)"', tag)
+              permission = name.group(1) if name else ""
+              if permission in allowed:
+                  return "\\n    " + tag.strip()
+              removed.append(permission or "unnamed")
+              return ""
+          source = pattern.sub(filter_permission, source)
+          core_manifest.write_text(source)
+
+          app_manifest = Path("app/src/main/AndroidManifest.xml")
+          app_source = app_manifest.read_text()
+          app_source = re.sub(
+              r"\\s*<uses-permission\\s+android:name=\"android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS\"\\s*/>",
+              "",
+              app_source
+          )
+          app_source = app_source.replace('android:allowBackup="true"', 'android:allowBackup="false"')
+          app_manifest.write_text(app_source)
+
+          launcher_manifest = Path("launcher/AndroidManifest.xml")
+          if launcher_manifest.exists():
+              launcher_source = launcher_manifest.read_text()
+              launcher_source = re.sub(
+                  r"\\s*<uses-permission\\s+android:name=\"android.permission.EXPAND_STATUS_BAR\"\\s*/>",
+                  "",
+                  launcher_source
+              )
+              launcher_manifest.write_text(launcher_source)
+
+          print(f"Removed {len(removed)} nonessential virtual-core permissions")
+          print("Retained: " + ", ".join(sorted(allowed)))
+          print("Removed battery-optimization exemption and disabled app backup")
+          PY
+
       - name: Verify Gradle distribution checksum
         working-directory: runtime
         run: |
