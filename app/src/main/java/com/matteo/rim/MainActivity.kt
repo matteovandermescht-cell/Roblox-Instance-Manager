@@ -123,78 +123,86 @@ fun RimDashboard(
     var showPicker by remember { mutableStateOf(false) }
     var appSearch by remember { mutableStateOf("") }
     var columns by remember { mutableStateOf(2) }
+    var virtualSpace by remember { mutableStateOf(true) }
     val selectedApp = assignments[selectedId]
 
     MaterialTheme {
         Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
-                Text("RIM", style = MaterialTheme.typography.headlineLarge)
-                Text("Window & Slot Manager", style = MaterialTheme.typography.titleMedium)
-                Spacer(Modifier.height(12.dp))
-
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                    MetricCard("Assigned", assignments.size.toString(), Modifier.weight(1f))
-                    MetricCard("Slots", "10", Modifier.weight(1f))
-                }
-
-                Spacer(Modifier.height(16.dp))
-                Text("Window layout", style = MaterialTheme.typography.titleMedium)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { columns = 2 }) { Text(if (columns == 2) "✓ 2 columns" else "2 columns") }
-                    Button(onClick = { columns = 3 }) { Text(if (columns == 3) "✓ 3 columns" else "3 columns") }
-                }
-                Text(
-                    "RIM requests these screen positions when an app opens. Android or the app may ignore them.",
-                    style = MaterialTheme.typography.bodySmall
-                )
-
-                Spacer(Modifier.height(12.dp))
-                Text("Slots", style = MaterialTheme.typography.titleLarge)
-                Spacer(Modifier.height(8.dp))
-
-                LazyVerticalGrid(
-                    columns = GridCells.Fixed(2),
-                    modifier = Modifier.weight(1f),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
                 ) {
-                    items(instances) { instance ->
-                        val app = assignments[instance.id]
-                        val selected = instance.id == selectedId
-                        Card(
-                            modifier = Modifier.fillMaxWidth().clickable { selectedId = instance.id },
-                            colors = CardDefaults.cardColors(
-                                containerColor = if (selected) MaterialTheme.colorScheme.primaryContainer
-                                else MaterialTheme.colorScheme.surfaceVariant
-                            )
-                        ) {
-                            Column(Modifier.padding(14.dp)) {
-                                Text("Slot %02d".format(instance.id), style = MaterialTheme.typography.titleMedium)
-                                Spacer(Modifier.height(6.dp))
-                                Text(
-                                    app?.label ?: "No app assigned",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    Column {
+                        Text("RIM", style = MaterialTheme.typography.headlineLarge)
+                        Text("Roblox Instance Manager", style = MaterialTheme.typography.titleMedium)
+                    }
+                    TextButton(onClick = { virtualSpace = !virtualSpace }) {
+                        Text(if (virtualSpace) "App slots" else "Virtual Space")
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+
+                if (virtualSpace) {
+                    VirtualWorkspace()
+                } else {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                        MetricCard("Assigned", assignments.size.toString(), Modifier.weight(1f))
+                        MetricCard("Slots", "10", Modifier.weight(1f))
+                    }
+                    Spacer(Modifier.height(16.dp))
+                    Text("Window layout", style = MaterialTheme.typography.titleMedium)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = { columns = 2 }) { Text(if (columns == 2) "✓ 2 columns" else "2 columns") }
+                        Button(onClick = { columns = 3 }) { Text(if (columns == 3) "✓ 3 columns" else "3 columns") }
+                    }
+                    Text(
+                        "Android may ignore requested positions for external apps.",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    Text("Slots", style = MaterialTheme.typography.titleLarge)
+                    Spacer(Modifier.height(8.dp))
+                    LazyVerticalGrid(
+                        columns = GridCells.Fixed(2),
+                        modifier = Modifier.weight(1f),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        items(instances) { instance ->
+                            val app = assignments[instance.id]
+                            val selected = instance.id == selectedId
+                            Card(
+                                modifier = Modifier.fillMaxWidth().clickable { selectedId = instance.id },
+                                colors = CardDefaults.cardColors(
+                                    containerColor = if (selected) MaterialTheme.colorScheme.primaryContainer
+                                    else MaterialTheme.colorScheme.surfaceVariant
                                 )
-                                Spacer(Modifier.height(8.dp))
-                                Text(if (selected) "Selected" else "Tap to select", color = MaterialTheme.colorScheme.primary)
+                            ) {
+                                Column(Modifier.padding(14.dp)) {
+                                    Text("Slot %02d".format(instance.id), style = MaterialTheme.typography.titleMedium)
+                                    Spacer(Modifier.height(6.dp))
+                                    Text(app?.label ?: "No app assigned", style = MaterialTheme.typography.bodySmall)
+                                    Spacer(Modifier.height(8.dp))
+                                    Text(if (selected) "Selected" else "Tap to select", color = MaterialTheme.colorScheme.primary)
+                                }
                             }
                         }
                     }
-                }
-
-                Spacer(Modifier.height(12.dp))
-                Card(modifier = Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(14.dp)) {
-                        Text("Selected: Slot %02d".format(selectedId), style = MaterialTheme.typography.titleMedium)
-                        Text(selectedApp?.label ?: "No app assigned", style = MaterialTheme.typography.bodySmall)
-                        Spacer(Modifier.height(10.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Button(onClick = { showPicker = true }) { Text("Choose app") }
-                            Button(
-                                onClick = { selectedApp?.let { onLaunch(it.packageName, selectedId, columns) } },
-                                enabled = selectedApp != null
-                            ) { Text("Launch window") }
+                    Spacer(Modifier.height(12.dp))
+                    Card(modifier = Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(14.dp)) {
+                            Text("Selected: Slot %02d".format(selectedId), style = MaterialTheme.typography.titleMedium)
+                            Text(selectedApp?.label ?: "No app assigned", style = MaterialTheme.typography.bodySmall)
+                            Spacer(Modifier.height(10.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(onClick = { showPicker = true }) { Text("Choose app") }
+                                Button(
+                                    onClick = { selectedApp?.let { onLaunch(it.packageName, selectedId, columns) } },
+                                    enabled = selectedApp != null
+                                ) { Text("Launch app") }
+                            }
                         }
                     }
                 }
@@ -225,17 +233,17 @@ fun RimDashboard(
                         LazyColumn {
                             items(filteredApps.size) { index ->
                                 val app = filteredApps[index]
-                            Text(
-                                text = app.label,
-                                modifier = Modifier.fillMaxWidth().clickable {
-                                    assignments[selectedId] = app
-                                    onAssign(selectedId, app)
-                                    showPicker = false
-                                    appSearch = ""
-                                }.padding(vertical = 12.dp)
-                            )
+                                Text(
+                                    text = app.label,
+                                    modifier = Modifier.fillMaxWidth().clickable {
+                                        assignments[selectedId] = app
+                                        onAssign(selectedId, app)
+                                        showPicker = false
+                                        appSearch = ""
+                                    }.padding(vertical = 12.dp)
+                                )
+                            }
                         }
-                    }
                     }
                 }
             },
@@ -243,6 +251,101 @@ fun RimDashboard(
                 TextButton(onClick = { showPicker = false }) { Text("Close") }
             }
         )
+    }
+}
+
+private class DemoWindow(
+    val id: Int,
+    val title: String,
+    startX: Float,
+    startY: Float,
+    startWidth: Int,
+    startHeight: Int
+) {
+    var x by mutableStateOf(startX)
+    var y by mutableStateOf(startY)
+    var width by mutableIntStateOf(startWidth)
+    var height by mutableIntStateOf(startHeight)
+}
+
+@Composable
+private fun VirtualWorkspace() {
+    val windows = remember {
+        mutableStateListOf(
+            DemoWindow(1, "App preview 1", 12f, 18f, 245, 220),
+            DemoWindow(2, "App preview 2", 58f, 270f, 245, 220)
+        )
+    }
+    var nextId by remember { mutableIntStateOf(3) }
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        Text("Virtual Space", style = MaterialTheme.typography.titleLarge)
+        Text(
+            "Prototype: movable demo windows. Android apps are not running inside these previews yet.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(
+                onClick = {
+                    if (windows.size < 6) {
+                        val id = nextId++
+                        windows.add(DemoWindow(id, "App preview $id", 24f + (id % 3) * 18f, 24f + (id % 3) * 42f, 230, 205))
+                    }
+                },
+                enabled = windows.size < 6
+            ) { Text("＋ Add window") }
+            TextButton(onClick = { windows.clear() }) { Text("Clear") }
+        }
+        Spacer(Modifier.height(8.dp))
+        androidx.compose.foundation.layout.BoxWithConstraints(
+            modifier = Modifier.fillMaxSize()
+                .clip(MaterialTheme.shapes.large)
+                .background(MaterialTheme.colorScheme.surfaceVariant)
+        ) {
+            windows.forEach { window ->
+                Column(
+                    modifier = Modifier
+                        .offset { androidx.compose.ui.unit.IntOffset(window.x.roundToInt(), window.y.roundToInt()) }
+                        .width(window.width.dp)
+                        .height(window.height.dp)
+                        .clip(MaterialTheme.shapes.medium)
+                        .background(MaterialTheme.colorScheme.surface)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth()
+                            .background(MaterialTheme.colorScheme.primaryContainer)
+                            .pointerInput(window.id) {
+                                detectDragGestures { change, drag ->
+                                    change.consume()
+                                    window.x = (window.x + drag.x).coerceIn(0f, (constraints.maxWidth - window.width.dp.toPx()).coerceAtLeast(0f))
+                                    window.y = (window.y + drag.y).coerceIn(0f, (constraints.maxHeight - window.height.dp.toPx()).coerceAtLeast(0f))
+                                }
+                            }
+                            .padding(horizontal = 8.dp, vertical = 7.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                    ) {
+                        Text(window.title, style = MaterialTheme.typography.labelLarge)
+                        TextButton(
+                            onClick = { windows.remove(window) },
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)
+                        ) { Text("×") }
+                    }
+                    Column(Modifier.weight(1f).fillMaxWidth().padding(10.dp)) {
+                        Text("Demo app", style = MaterialTheme.typography.titleMedium)
+                        Text("This is a UI preview, not a running Android app.", style = MaterialTheme.typography.bodySmall)
+                        Spacer(Modifier.weight(1f))
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            TextButton(onClick = { window.width = (window.width - 20).coerceAtLeast(170) }) { Text("−") }
+                            Text("Size", style = MaterialTheme.typography.labelSmall)
+                            TextButton(onClick = { window.width = (window.width + 20).coerceAtMost(330) }) { Text("+") }
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
