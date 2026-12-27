@@ -97,13 +97,13 @@ jobs:
           core_manifest = Path("virtual-core/src/main/AndroidManifest.xml")
           source = core_manifest.read_text()
           removed = []
-          pattern = re.compile(r"\\s*<uses-permission(?:-sdk-23)?\\b[^>]*/>", re.S)
+          pattern = re.compile(r"\s*<uses-permission(?:-sdk-23)?\b[^>]*/>", re.S)
           def filter_permission(match):
               tag = match.group(0)
               name = re.search(r'android:name="([^"]+)"', tag)
               permission = name.group(1) if name else ""
               if permission in allowed:
-                  return "\\n    " + tag.strip()
+                  return "\n    " + tag.strip()
               removed.append(permission or "unnamed")
               return ""
           source = pattern.sub(filter_permission, source)
@@ -112,7 +112,7 @@ jobs:
           app_manifest = Path("app/src/main/AndroidManifest.xml")
           app_source = app_manifest.read_text()
           app_source = re.sub(
-              r"\\s*<uses-permission\\s+android:name=\"android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS\"\\s*/>",
+              r"\s*<uses-permission\s+android:name=\"android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS\"\s*/>",
               "",
               app_source
           )
@@ -123,7 +123,7 @@ jobs:
           if launcher_manifest.exists():
               launcher_source = launcher_manifest.read_text()
               launcher_source = re.sub(
-                  r"\\s*<uses-permission\\s+android:name=\"android.permission.EXPAND_STATUS_BAR\"\\s*/>",
+                  r"\s*<uses-permission\s+android:name=\"android.permission.EXPAND_STATUS_BAR\"\s*/>",
                   "",
                   launcher_source
               )
@@ -153,7 +153,7 @@ jobs:
               raise SystemExit("Official Gradle checksum metadata was invalid")
           text = re.sub(r"(?m)^distributionSha256Sum=.*$", f"distributionSha256Sum={checksum}", text)
           if "distributionSha256Sum=" not in text:
-              text += f"\\ndistributionSha256Sum={checksum}\\n"
+              text += f"\ndistributionSha256Sum={checksum}\n"
           props.write_text(text)
           print(f"Pinned Gradle {version} to official SHA-256 {checksum}")
           PY
