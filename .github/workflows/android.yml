@@ -69,6 +69,30 @@ jobs:
           strings.write_text(text.replace(old, '<string name="app_name">RIM</string>', 1))
           PY
 
+      - name: Verify Gradle distribution checksum
+        working-directory: runtime
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          from urllib.request import urlopen
+          import re
+          props = Path("gradle/wrapper/gradle-wrapper.properties")
+          text = props.read_text()
+          match = re.search(r"distributionUrl=.*gradle-([0-9.]+)-all\\.zip", text)
+          if not match:
+              raise SystemExit("Could not identify pinned Gradle distribution")
+          version = match.group(1)
+          url = f"https://services.gradle.org/distributions/gradle-{version}-all.zip.sha256"
+          checksum = urlopen(url, timeout=30).read().decode().strip().split()[0]
+          if not re.fullmatch(r"[0-9a-fA-F]{64}", checksum):
+              raise SystemExit("Official Gradle checksum metadata was invalid")
+          text = re.sub(r"(?m)^distributionSha256Sum=.*$", f"distributionSha256Sum={checksum}", text)
+          if "distributionSha256Sum=" not in text:
+              text += f"\\ndistributionSha256Sum={checksum}\\n"
+          props.write_text(text)
+          print(f"Pinned Gradle {version} to official SHA-256 {checksum}")
+          PY
+
       - name: Build RIM
         working-directory: runtime
         run: |
