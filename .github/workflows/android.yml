@@ -31,14 +31,12 @@ jobs:
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
-        with:
-          accept-android-sdk-licenses: true
-          packages: |
-            platform-tools
-            platforms;android-37
-            build-tools;36.0.0
-            ndk;29.0.14206865
-            cmake;3.31.6
+          # Install SDK packages in the next step; newline lists are treated as one package.
+
+      - name: Install Android SDK packages
+        run: |
+          yes | sdkmanager --licenses
+          sdkmanager "platform-tools" "platforms;android-37" "build-tools;36.0.0" "ndk;29.0.14206865" "cmake;3.31.6"
 
       - name: Prepare RIM app identity
         working-directory: runtime
